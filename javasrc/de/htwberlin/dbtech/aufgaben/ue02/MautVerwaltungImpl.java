@@ -1,6 +1,9 @@
 package de.htwberlin.dbtech.aufgaben.ue02;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,9 +33,25 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 
 	@Override
 	public String getStatusForOnBoardUnit(long fzg_id) {
-		// TODO Auto-generated method stub
-		return null;
-	}
+		// TODO Auto-generated method stub (Noch kommentieren)
+		PreparedStatement ps = null;
+		ResultSet rs = null;
+		String query = "Select status FROM FAHRZEUGERAT f WHERE f.FZG_ID = ?";
+		String result ="";
+		try {
+			ps = getConnection().prepareStatement(query);
+			ps.setLong(1, fzg_id);
+			rs = ps.executeQuery();
+
+			if(rs.next()) {
+			result = rs.getString("status");
+			}
+
+		} catch (SQLException | NullPointerException e){
+			throw new RuntimeException(e);
+		}
+        return result;
+    }
 
 	@Override
 	public int getUsernumber(int maut_id) {
