@@ -57,59 +57,26 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 	@Override
 	public int getUsernumber(int maut_id) {
 		// TODO Auto-generated method stub
-		debugChain(maut_id);
 		final String sql =
 				"SELECT n.NUTZER_ID " +
 						"FROM NUTZER n " +
-						"JOIN RECHNUNG r ON r.NUTZER_ID = n.NUTZER_ID " +
-						"JOIN POSITION p ON p.R_ID = r.R_ID " +
-						"WHERE p.MAUT_ID = ? " +
-						"FETCH FIRST 1 ROWS ONLY";
+						"JOIN FAHRZEUG f        ON f.NUTZER_ID = n.NUTZER_ID " +
+						"JOIN FAHRZEUGGERAT fg ON fg.FZ_ID    = f.FZ_ID " +
+						"JOIN MAUTERHEBUNG m    ON m.FZG_ID    = fg.FZG_ID " +
+						"WHERE m.MAUT_ID = ? " +
+						"FETCH FIRST 1 ROWS ONLY";   // oder unten die ROWNUM-Variante nutzen
 
 		try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
-			ps.setInt(1, maut_id);                   // hier ist der Parametertyp int
+			ps.setInt(1, maut_id);
 			try (ResultSet rs = ps.executeQuery()) {
-				return rs.next() ? rs.getInt("nutzer_id") : 0;
+				return rs.next() ? rs.getInt(1) : 0;
 			}
 		} catch (SQLException | NullPointerException e) {
 			throw new RuntimeException("getUserIdByMautId(" + maut_id + ") fehlgeschlagen", e);
 		}
+
 	}
-	private void debugChain(int maut_id) {
-		try {
-			try (PreparedStatement ps = getConnection().prepareStatement(
-					"SELECT COUNT(*) FROM MAUTERHEBUNG WHERE MAUT_ID = ?")) {
-				ps.setInt(1, maut_id);
-				try (ResultSet rs = ps.executeQuery()) { rs.next();
-					System.out.println("MAUTERHEBUNG hits=" + rs.getInt(1));
-				}
-			}
-			try (PreparedStatement ps = getConnection().prepareStatement(
-					"SELECT COUNT(*) FROM POSITION WHERE MAUT_ID = ?")) {
-				ps.setInt(1, maut_id);
-				try (ResultSet rs = ps.executeQuery()) { rs.next();
-					System.out.println("POSITION hits=" + rs.getInt(1));
-				}
-			}
-			try (PreparedStatement ps = getConnection().prepareStatement(
-					"SELECT COUNT(*) FROM RECHNUNG r JOIN POSITION p ON p.R_ID = r.R_ID WHERE p.MAUT_ID = ?")) {
-				ps.setInt(1, maut_id);
-				try (ResultSet rs = ps.executeQuery()) { rs.next();
-					System.out.println("RECHNUNG via POSITION hits=" + rs.getInt(1));
-				}
-			}
-			try (PreparedStatement ps = getConnection().prepareStatement(
-					"SELECT COUNT(*) FROM NUTZER n JOIN RECHNUNG r ON r.NUTZER_ID = n.NUTZER_ID " +
-							"JOIN POSITION p ON p.R_ID = r.R_ID WHERE p.MAUT_ID = ?")) {
-				ps.setInt(1, maut_id);
-				try (ResultSet rs = ps.executeQuery()) { rs.next();
-					System.out.println("NUTZER via Kette hits=" + rs.getInt(1));
-				}
-			}
-		} catch (SQLException e) {
-			e.printStackTrace();
-		}
-	}
+
 
 	@Override
 	public void registerVehicle(long fz_id, int sskl_id, int nutzer_id, String kennzeichen, String fin, int achsen,
