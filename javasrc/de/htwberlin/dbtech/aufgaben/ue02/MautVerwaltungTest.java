@@ -5,6 +5,7 @@ import de.htwberlin.dbtech.utils.DbCred;
 import de.htwberlin.dbtech.utils.DbUnitUtils;
 import org.dbunit.IDatabaseTester;
 import org.dbunit.JdbcDatabaseTester;
+import org.dbunit.database.DatabaseConfig;
 import org.dbunit.database.IDatabaseConnection;
 import org.dbunit.database.QueryDataSet;
 import org.dbunit.dataset.IDataSet;
@@ -13,6 +14,7 @@ import org.dbunit.operation.DatabaseOperation;
 import org.dbunit.dataset.csv.CsvDataSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.dbunit.ext.oracle.Oracle10DataTypeFactory;
 
 import java.io.File;
 import java.sql.*;
@@ -30,6 +32,7 @@ import org.junit.runners.MethodSorters;
  *
  * @author Patrick Dohmeier
  */
+
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class MautVerwaltungTest {
     private static final Logger L = LoggerFactory.getLogger(MautVerwaltungTest.class);
@@ -41,18 +44,31 @@ public class MautVerwaltungTest {
     public static void setUp() {
         L.debug("setup: start");
         try {
-            IDatabaseTester dbTester = new JdbcDatabaseTester(DbCred.driverClass, DbCred.url, DbCred.user, DbCred.password,
-                    DbCred.schema);
+            IDatabaseTester dbTester = new JdbcDatabaseTester(
+                    DbCred.driverClass, DbCred.url, DbCred.user, DbCred.password, DbCred.schema
+            );
             dbTesterCon = dbTester.getConnection();
+
+            // ✅ DbUnit für Oracle konfigurieren
+            DatabaseConfig cfg = dbTesterCon.getConfig();
+            cfg.setProperty(DatabaseConfig.PROPERTY_DATATYPE_FACTORY, new Oracle10DataTypeFactory());
+            // Falls du statt Oracle10DataTypeFactory die neuere Klasse hast:
+            // cfg.setProperty(DatabaseConfig.PROPERTY_DATATYPE_FACTORY, new OracleDataTypeFactory());
+            cfg.setProperty(DatabaseConfig.FEATURE_SKIP_ORACLE_RECYCLEBIN_TABLES, true);
+            // Optional:
+            // cfg.setProperty(DatabaseConfig.FEATURE_QUALIFIED_TABLE_NAMES, true);
+
             IDataSet pre = new CsvDataSet(new File("test-data/ue02"));
             dbTester.setDataSet(pre);
             DatabaseOperation.CLEAN_INSERT.execute(dbTesterCon, pre);
+
             maut.setConnection(dbTesterCon.getConnection());
         } catch (Exception e) {
             DbUnitUtils.closeDbUnitConnectionQuietly(dbTesterCon);
             throw new RuntimeException(e);
         }
     }
+
 
     @AfterClass
     public static void tearDown() {
