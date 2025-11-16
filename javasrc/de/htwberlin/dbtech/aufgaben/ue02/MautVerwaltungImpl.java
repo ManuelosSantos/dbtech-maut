@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+
+import de.htwberlin.dbtech.utils.DateUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import de.htwberlin.dbtech.exceptions.DataException;
@@ -80,24 +82,20 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 
 	@Override
 	public void registerVehicle(long fz_id, int sskl_id, int nutzer_id, String kennzeichen, String fin, int achsen,
-			int gewicht, String zulassungsland) {
-		// TODO Auto-generated method stub
+								int gewicht, String zulassungsland) {
 		PreparedStatement ps = null;
-		ResultSet rs = null;
-		String query = "INSERT INTO Fahrzeug (\n" +
-				"    fz_id,\n" +
-				"    sskl_id,\n" +
-				"    nutzer_id,\n" +
-				"    kennzeichen,\n" +
-				"    fin,\n" +
-				"    achsen,\n" +
-				"    gewicht,\n" +
-				"    anmeldedatum,\n" +
-				"    abmeldedatum,\n" +
-				"    zulassungsland\n" +
-				") VALUES (\n" +
-				"    ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, NULL, ?\n" +
-				")";
+		String query = "INSERT INTO FAHRZEUG (" +
+				"fz_id, " +
+				"sskl_id, " +
+				"nutzer_id, " +
+				"kennzeichen, " +
+				"fin, " +
+				"achsen, " +
+				"gewicht, " +
+				"anmeldedatum, " +
+				"abmeldedatum, " +
+				"zulassungsland" +
+				") VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)";
 		try {
 			ps = getConnection().prepareStatement(query);
 			ps.setLong(1, fz_id);
@@ -107,9 +105,13 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 			ps.setString(5, fin);
 			ps.setInt(6, achsen);
 			ps.setInt(7, gewicht);
-			ps.setString(8, zulassungsland);
 
-			int rowsInserted = ps.executeUpdate(); // INSERT → executeUpdate()
+			java.sql.Date heute = DateUtils.localDate2SqlDate(java.time.LocalDate.now());
+			ps.setDate(8, heute);
+
+			ps.setString(9, zulassungsland);
+
+			int rowsInserted = ps.executeUpdate();
 
 			if (rowsInserted > 0) {
 				System.out.println("Fahrzeug erfolgreich registriert!");
@@ -124,7 +126,6 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 				if (ps != null) ps.close();
 			} catch (SQLException ignore) {}
 		}
-
 	}
 
 	@Override
@@ -140,10 +141,6 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 			if (rows == 0) {
 				throw new IllegalStateException("Kein Fahrzeuggerät mit FZG_ID=" + fzg_id + " gefunden.");
 			}
-
-			// Wenn AutoCommit bei deiner Connection deaktiviert ist:
-			// getConnection().commit();
-
 		} catch (SQLException | NullPointerException e) {
 			throw new RuntimeException("Fehler beim Aktualisieren des Geräte-Status (FZG_ID=" + fzg_id + ")", e);
 		}
