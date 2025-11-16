@@ -82,7 +82,8 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 
 	@Override
 	public void registerVehicle(long fz_id, int sskl_id, int nutzer_id, String kennzeichen, String fin, int achsen,
-								int gewicht, String zulassungsland) {
+			int gewicht, String zulassungsland) {
+		// TODO Auto-generated method stub
 		PreparedStatement ps = null;
 		String query = "INSERT INTO FAHRZEUG (" +
 				"fz_id, " +
@@ -126,6 +127,7 @@ public class MautVerwaltungImpl implements IMautVerwaltung {
 				if (ps != null) ps.close();
 			} catch (SQLException ignore) {}
 		}
+
 	}
 
 	@Override
