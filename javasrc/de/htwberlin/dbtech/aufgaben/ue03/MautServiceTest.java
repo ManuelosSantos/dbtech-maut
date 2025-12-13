@@ -17,6 +17,7 @@ import org.dbunit.operation.DatabaseOperation;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.FixMethodOrder;
+import org.junit.Test;
 import org.junit.runners.MethodSorters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,7 +70,7 @@ public class MautServiceTest {
     /**
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Fehlerfall.
      */
-    @org.junit.Test(expected = UnkownVehicleException.class)
+    @Test(expected = UnkownVehicleException.class)
     public void testMauterhebung_1() {
         // Das Fahrzeug mit dem Kennzeichen LDS 677 ist nicht registriert bzw.
         // nicht aktiv und hat auch kein Fahrzeuggeraet verbaut. Es
@@ -81,7 +82,7 @@ public class MautServiceTest {
     /**
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Fehlerfall.
      */
-    @org.junit.Test(expected = InvalidVehicleDataException.class)
+    @Test(expected = InvalidVehicleDataException.class)
     public void testMauterhebung_2() {
         // Das Fahrzeug mit dem Kennzeichen HH 8499 ist bekannt und im
         // automatischen System unterwegs. Das Fahrzeug faehrt mit einer hoeheren
@@ -94,7 +95,7 @@ public class MautServiceTest {
     /**
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Fehlerfall.
      */
-    @org.junit.Test(expected = InvalidVehicleDataException.class)
+    @Test(expected = InvalidVehicleDataException.class)
     public void testMauterhebung_3() {
         // Das Fahrzeug ist bekannt und im Manuellen Verfahren unterwegs.
         // Gebucht wurde aber eine falsche Mautkategorie, sprich eine falsche
@@ -107,7 +108,7 @@ public class MautServiceTest {
     /**
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Fehlerfall.
      */
-    @org.junit.Test(expected = AlreadyCruisedException.class)
+    @Test(expected = AlreadyCruisedException.class)
     public void testMauterhebung_4() {
         // Das Fahrzeug ist bekannt und im manuellen Verfahren unterwegs.
         // Auch die Mautkategorie stimmt. Allerdings fuehrt eine Doppelbefahrung
@@ -120,7 +121,7 @@ public class MautServiceTest {
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Erfolgsfall.
      *
      */
-    @org.junit.Test
+    @Test
     public void testMauterhebung_5() throws Exception {
         // Das Fahrzeug ist bekannt und im manuellen Verfahren unterwegs.
         // Die Streckenbefahrung ist noch im Status offen, und
@@ -143,7 +144,7 @@ public class MautServiceTest {
      * Der Testfall testet die Mauterhebung eines Fahrzeuges im Erfolgsfall.
      *
      */
-    @org.junit.Test
+    @Test
     public void testMauterhebung_6()  throws Exception {
         // Das Fahrzeug ist bekannt & aktiv, sowie mit einem Fahrzeuggeraet
         // ausgestattet und im Automatischen Verfahren unterwegs.

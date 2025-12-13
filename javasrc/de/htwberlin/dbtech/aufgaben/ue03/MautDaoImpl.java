@@ -1,10 +1,7 @@
-// Java
 package de.htwberlin.dbtech.aufgaben.ue03;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.math.BigDecimal;
+import java.sql.*;
 
 public class MautDaoImpl implements IMautDao {
     private Connection connection;
@@ -15,44 +12,11 @@ public class MautDaoImpl implements IMautDao {
     }
 
     @Override
-    public Long findVehicleIdByKennzeichen(String kennzeichen) throws SQLException {
-        // Beispiel: SELECT fzg_id FROM fahrzeug WHERE kennzeichen = ?
-        try (PreparedStatement ps = connection.prepareStatement("SELECT fzg_id FROM fahrzeug WHERE kennzeichen = ?")) {
+    public boolean isFahrzeugImAutomatikverfahren(String kennzeichen) throws SQLException {
+        String sql = "SELECT 1 FROM FAHRZEUG f JOIN FAHRZEUGGERAT g ON f.FZ_ID = g.FZ_ID " +
+                "WHERE f.KENNZEICHEN = ? AND f.ABMELDEDATUM IS NULL AND g.STATUS = 'active' FETCH FIRST 1 ROW ONLY";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setString(1, kennzeichen);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getLong("fzg_id");
-                return null;
-            }
-        }
-    }
-
-    @Override
-    public int getAchsen(long vehicleId) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT achsen FROM fahrzeug WHERE fzg_id = ?")) {
-            ps.setLong(1, vehicleId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getInt("achsen");
-                throw new SQLException("Fahrzeug nicht gefunden: " + vehicleId);
-            }
-        }
-    }
-
-    @Override
-    public int getGewicht(long vehicleId) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT gewicht FROM fahrzeug WHERE fzg_id = ?")) {
-            ps.setLong(1, vehicleId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getInt("gewicht");
-                throw new SQLException("Fahrzeug nicht gefunden: " + vehicleId);
-            }
-        }
-    }
-
-    @Override
-    public boolean hasAlreadyCruised(long vehicleId, int abschnittId) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT 1 FROM abgerechnet WHERE fzg_id = ? AND abschnitts_id = ?")) {
-            ps.setLong(1, vehicleId);
-            ps.setInt(2, abschnittId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
@@ -60,39 +24,105 @@ public class MautDaoImpl implements IMautDao {
     }
 
     @Override
-    public int calculateTariff(int abschnittId, int achsen, int gewicht, String kennzeichen) throws SQLException {
-        // Beispiel: Berechnung kann eine einfache Abfrage oder Berechnung sein.
-        // Hier nur ein Platzhalter: SELECT tarif FROM abschnitt WHERE abschnitts_id = ?
-        try (PreparedStatement ps = connection.prepareStatement("SELECT tarif FROM mautabschnitt WHERE abschnitts_id = ?")) {
-            ps.setInt(1, abschnittId);
+    public boolean isFahrzeugImManuellenVerfahren(String kennzeichen) throws SQLException {
+        String sql = "SELECT 1 FROM BUCHUNG WHERE KENNZEICHEN = ? AND B_ID = 1 FETCH FIRST 1 ROW ONLY";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    int base = rs.getInt("tarif");
-                    // einfache Beispielrechnung
-                    return base + (achsen - 2) * 10 + (gewicht / 1000) * 5;
-                }
-                throw new SQLException("Abschnitt nicht gefunden: " + abschnittId);
+                return rs.next();
             }
         }
     }
 
     @Override
-    public void persistCharge(long vehicleId, int abschnittId, int amount) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO abrechnung (fzg_id, abschnitts_id, betrag) VALUES (?, ?, ?)")) {
-            ps.setLong(1, vehicleId);
-            ps.setInt(2, abschnittId);
-            ps.setInt(3, amount);
+    public int getFahrzeugAchsen(String kennzeichen) throws SQLException {
+        String sql = "SELECT ACHSEN FROM FAHRZEUG WHERE KENNZEICHEN = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt("ACHSEN") : -1;
+            }
+        }
+    }
+
+    @Override
+    public int getGebuchteAchsen(String kennzeichen, int mautAbschnitt) throws SQLException {
+        String sql = "SELECT m.ACHSZAHL FROM BUCHUNG b JOIN MAUTKATEGORIE m ON b.KATEGORIE_ID = m.KATEGORIE_ID " +
+                "WHERE b.KENNZEICHEN = ? AND b.ABSCHNITTS_ID = ? ORDER BY b.BUCHUNG_ID DESC FETCH FIRST 1 ROW ONLY";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
+            ps.setInt(2, mautAbschnitt);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String achszahlStr = rs.getString("ACHSZAHL");
+                    return Integer.parseInt(achszahlStr.replaceAll("[^0-9]", ""));
+                }
+                return -1;
+            }
+        }
+    }
+
+    @Override
+    public BigDecimal getAbschnittLaengeInMeter(int mautAbschnitt) throws SQLException {
+        String sql = "SELECT LAENGE FROM MAUTABSCHNITT WHERE ABSCHNITTS_ID = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, mautAbschnitt);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getBigDecimal("LAENGE");
+                throw new SQLException("Abschnitt nicht gefunden: " + mautAbschnitt);
+            }
+        }
+    }
+
+    @Override
+    public BigDecimal getKostenProKm(String kennzeichen, int achszahl) throws SQLException {
+        String sql = "SELECT m.MAUTSATZ_JE_KM FROM MAUTKATEGORIE m JOIN FAHRZEUG f ON f.SSKL_ID = m.SSKL_ID " +
+                "WHERE f.KENNZEICHEN = ? AND TRIM(REPLACE(REPLACE(m.ACHSZAHL, '>', ''), '=', '')) = TO_CHAR(?)";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
+            ps.setInt(2, achszahl);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getBigDecimal("MAUTSATZ_JE_KM");
+                throw new SQLException("Mautsatz nicht gefunden für: " + kennzeichen);
+            }
+        }
+    }
+
+    @Override
+    public void speichereMauterhebung(int mautAbschnitt, String kennzeichen, int achszahl, BigDecimal betrag) throws SQLException {
+        String sql = "INSERT INTO MAUTERHEBUNG (MAUT_ID, ABSCHNITTS_ID, FZG_ID, KATEGORIE_ID, BEFAHRUNGSDATUM, KOSTEN) " +
+                "SELECT (SELECT NVL(MAX(MAUT_ID),0)+1 FROM MAUTERHEBUNG), ?, " +
+                "(SELECT FZG_ID FROM FAHRZEUGGERAT WHERE FZ_ID = (SELECT FZ_ID FROM FAHRZEUG WHERE KENNZEICHEN = ?) AND STATUS = 'active'), " +
+                "(SELECT KATEGORIE_ID FROM MAUTKATEGORIE m JOIN FAHRZEUG f ON m.SSKL_ID = f.SSKL_ID WHERE f.KENNZEICHEN = ? AND TRIM(REPLACE(REPLACE(m.ACHSZAHL, '>', ''), '=', '')) = TO_CHAR(?)), " +
+                "CURRENT_TIMESTAMP, ? FROM DUAL";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, mautAbschnitt);
+            ps.setString(2, kennzeichen);
+            ps.setString(3, kennzeichen);
+            ps.setInt(4, achszahl);
+            ps.setBigDecimal(5, betrag);
             ps.executeUpdate();
         }
     }
 
     @Override
-    public void markAsCruised(long vehicleId, int abschnittId) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO befahren (fzg_id, abschnitts_id) VALUES (?, ?)")) {
-            ps.setLong(1, vehicleId);
-            ps.setInt(2, abschnittId);
+    public boolean hatOffeneBuchung(String kennzeichen, int mautAbschnitt) throws SQLException {
+        String sql = "SELECT 1 FROM BUCHUNG WHERE KENNZEICHEN = ? AND ABSCHNITTS_ID = ? AND B_ID = 1 FETCH FIRST 1 ROW ONLY";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
+            ps.setInt(2, mautAbschnitt);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    @Override
+    public void schliesseBuchung(String kennzeichen, int mautAbschnitt) throws SQLException {
+        String sql = "UPDATE BUCHUNG SET B_ID = 3, BEFAHRUNGSDATUM = CURRENT_TIMESTAMP WHERE KENNZEICHEN = ? AND ABSCHNITTS_ID = ? AND B_ID = 1";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, kennzeichen);
+            ps.setInt(2, mautAbschnitt);
             ps.executeUpdate();
         }
     }
